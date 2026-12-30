@@ -46,19 +46,31 @@ export async function POST(request: Request) {
 
   try {
     const analysis = await analyzeResume(parsed.data);
-    const session = await auth();
+    let userId: string | undefined;
+
+    try {
+      const session = await auth();
+      userId = session?.user?.id ?? undefined;
+    } catch (error) {
+      console.warn("Authentication is unavailable; returning an unsaved analysis:", error instanceof Error ? error.message : error);
+    }
+
     let savedAnalysisId: string | undefined;
 
-    if (session?.user?.id) {
-      const saved = await saveAnalysisForUser({
-        userId: session.user.id,
-        fileName: parsed.data.fileName || "resume",
-        fileType: parsed.data.fileName?.toLowerCase().endsWith(".docx") ? "docx" : "pdf",
-        resumeText: parsed.data.resumeText,
-        jobDescription: parsed.data.jobDescription,
-        result: analysis,
-      });
-      savedAnalysisId = saved.id;
+    if (userId) {
+      try {
+        const saved = await saveAnalysisForUser({
+          userId,
+          fileName: parsed.data.fileName || "resume",
+          fileType: parsed.data.fileName?.toLowerCase().endsWith(".docx") ? "docx" : "pdf",
+          resumeText: parsed.data.resumeText,
+          jobDescription: parsed.data.jobDescription,
+          result: analysis,
+        });
+        savedAnalysisId = saved.id;
+      } catch (error) {
+        console.warn("Analysis completed but could not be saved:", error instanceof Error ? error.message : error);
+      }
     }
 
     return NextResponse.json({
