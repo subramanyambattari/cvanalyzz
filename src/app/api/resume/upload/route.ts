@@ -54,9 +54,16 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to process the resume.";
     const isTimeout = message === "Resume extraction timed out.";
+    const isUploadInputError = message.includes("signature is invalid") || message.includes("enough readable text");
+
+    console.error("Resume upload failed:", error);
 
     return errorResponse(
-      isTimeout ? "Resume processing timed out. Try a smaller or simpler file." : "Unable to read this resume. Please verify the file and try again.",
+      isTimeout
+        ? "Resume processing timed out. Try a smaller or simpler file."
+        : isUploadInputError
+          ? message
+          : "Unable to read this resume. Please verify that the file is a valid PDF or DOCX resume.",
       isTimeout ? 408 : 422,
     );
   }
